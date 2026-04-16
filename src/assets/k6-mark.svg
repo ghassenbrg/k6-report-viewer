@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">K6 report mark</title>
+  <rect width="160" height="160" rx="24" fill="#171717"/>
+  <path d="M29 115V45h17v29l27-29h22L66 76l32 39H76L54 87l-8 8v20H29Z" fill="#f6f1e8"/>
+  <path d="M108 117c-16 0-27-11-27-30 0-26 15-43 39-43 9 0 18 2 25 7l-6 13c-6-4-12-5-18-5-12 0-20 7-22 20 5-5 12-7 20-7 15 0 26 9 26 22 0 14-12 23-37 23Zm1-14c10 0 17-3 17-9 0-5-5-9-13-9-7 0-12 3-15 8 1 6 5 10 11 10Z" fill="#2dd4bf"/>
+  <path d="M27 130h107" stroke="#f59e0b" stroke-width="8" stroke-linecap="round"/>
+</svg>

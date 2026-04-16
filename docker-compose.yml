@@ -1,0 +1,11 @@
+services:
+  k6-report-viewer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: k6-report-viewer:local
+    container_name: k6-report-viewer
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
