@@ -9,7 +9,7 @@ import type { WorkerResponse } from './types'
 
 const store = useReportStore()
 const { report, progress, loading, error, fileMeta, cancelled } = storeToRefs(store)
-const theme = ref<'dark' | 'light'>('dark')
+const theme = ref<'dark' | 'light'>('light')
 let worker: Worker | null = null
 
 const appTheme = computed(() => theme.value)
@@ -38,7 +38,7 @@ function importFile(file: File): void {
   }
 
   const parser = ensureWorker()
-  store.startImport(file)
+  store.startImport(file, Boolean(store.report))
   parser.postMessage({ type: 'parse', file })
 }
 
@@ -77,6 +77,7 @@ onBeforeUnmount(() => {
       :report="report"
       :theme="theme"
       @reset="reset"
+      @file-selected="importFile"
       @toggle-theme="toggleTheme"
     />
 
@@ -104,5 +105,10 @@ onBeforeUnmount(() => {
     </template>
 
     <ProgressOverlay v-if="loading && progress" :progress="progress" @cancel="cancelImport" />
+    <section v-if="report && error" class="floating-message" role="alert">
+      <strong>Import failed</strong>
+      <span>{{ error }}</span>
+      <button type="button" class="secondary" @click="store.setError('')">Dismiss</button>
+    </section>
   </div>
 </template>

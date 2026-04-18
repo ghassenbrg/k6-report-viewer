@@ -22,13 +22,13 @@ export const useReportStore = defineStore('report', {
     cancelled: false
   }),
   actions: {
-    startImport(file: File) {
+    startImport(file: File, keepCurrentReport = false) {
       this.fileMeta = {
         name: file.name,
         size: file.size,
         estimatedLines: Math.max(1, Math.round(file.size / 430))
       }
-      this.report = null
+      if (!keepCurrentReport) this.report = null
       this.progress = {
         fileName: file.name,
         fileSize: file.size,

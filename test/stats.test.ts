@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeEndpointName } from '../src/utils/endpoints'
+import { endpointGroupId, normalizeEndpointName } from '../src/utils/endpoints'
 import { compare, percentile, summarize } from '../src/utils/stats'
 
 describe('statistics helpers', () => {
@@ -25,5 +25,6 @@ describe('statistics helpers', () => {
     expect(normalizeEndpointName('https://example.com/login?k6_trace_id=one')).toBe('https://example.com/login')
     expect(normalizeEndpointName('https://example.com/login?k6_trace_id=two')).toBe('https://example.com/login')
     expect(normalizeEndpointName('/api/search?q=abc#top')).toBe('/api/search')
+    expect(endpointGroupId('https://example.com/login?id=1', 'GET')).not.toBe(endpointGroupId('https://example.com/login?id=2', 'POST'))
   })
 })

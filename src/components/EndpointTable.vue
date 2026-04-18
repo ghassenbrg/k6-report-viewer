@@ -68,10 +68,11 @@ function numericValue(endpoint: EndpointStats, key: SortKey): number {
   return endpoint[key]
 }
 
-function endpointOption(endpoint: EndpointStats): Record<string, unknown> {
+function durationOption(endpoint: EndpointStats): Record<string, unknown> {
   return {
     animation: false,
     backgroundColor: 'transparent',
+    color: ['#2dd4bf', '#f59e0b'],
     grid: { left: 52, right: 24, top: 28, bottom: 36 },
     tooltip: { trigger: 'axis' },
     xAxis: { type: 'time', axisLabel: { color: '#9ca3af' }, splitLine: { show: false } },
@@ -83,6 +84,7 @@ function endpointOption(endpoint: EndpointStats): Record<string, unknown> {
         type: 'line',
         smooth: true,
         symbol: 'none',
+        itemStyle: { color: '#2dd4bf' },
         lineStyle: { width: 2, color: '#2dd4bf' },
         data: endpoint.timeline.map((point) => [point.timestamp, Number(point.avg.toFixed(2))])
       },
@@ -91,8 +93,50 @@ function endpointOption(endpoint: EndpointStats): Record<string, unknown> {
         type: 'line',
         smooth: true,
         symbol: 'none',
+        itemStyle: { color: '#f59e0b' },
         lineStyle: { width: 2, color: '#f59e0b' },
         data: endpoint.timeline.map((point) => [point.timestamp, Number(point.p95.toFixed(2))])
+      }
+    ]
+  }
+}
+
+function statusOption(endpoint: EndpointStats): Record<string, unknown> {
+  return {
+    animation: false,
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'item' },
+    legend: { bottom: 0, textStyle: { color: '#9ca3af' } },
+    series: [
+      {
+        name: 'Status',
+        type: 'pie',
+        radius: ['42%', '70%'],
+        center: ['50%', '42%'],
+        label: { color: '#9ca3af' },
+        data: Object.entries(endpoint.statusCodes).map(([name, value]) => ({ name, value }))
+      }
+    ]
+  }
+}
+
+function outcomeOption(endpoint: EndpointStats): Record<string, unknown> {
+  return {
+    animation: false,
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'item' },
+    legend: { bottom: 0, textStyle: { color: '#9ca3af' } },
+    series: [
+      {
+        name: 'Outcome',
+        type: 'pie',
+        radius: ['42%', '70%'],
+        center: ['50%', '42%'],
+        label: { color: '#9ca3af' },
+        data: [
+          { name: 'Success', value: endpoint.successfulRequests, itemStyle: { color: '#34d399' } },
+          { name: 'Failed', value: endpoint.failedRequests, itemStyle: { color: '#f87171' } }
+        ]
       }
     ]
   }
@@ -138,8 +182,8 @@ function endpointOption(endpoint: EndpointStats): Record<string, unknown> {
           </tr>
         </thead>
         <tbody>
-          <template v-for="endpoint in filteredEndpoints.slice(0, 300)" :key="endpoint.name">
-            <tr class="endpoint-row" @click="expanded = expanded === endpoint.name ? null : endpoint.name">
+          <template v-for="endpoint in filteredEndpoints.slice(0, 300)" :key="endpoint.id">
+            <tr class="endpoint-row" @click="expanded = expanded === endpoint.id ? null : endpoint.id">
               <td><button type="button" class="endpoint-name">{{ compactUrl(endpoint.name) }}</button></td>
               <td>{{ endpoint.method }}</td>
               <td>{{ formatNumber(endpoint.requestCount) }}</td>
@@ -151,14 +195,31 @@ function endpointOption(endpoint: EndpointStats): Record<string, unknown> {
               <td>{{ formatPercent(endpoint.errorRate) }}</td>
               <td>{{ formatMs(endpoint.avgTTFB) }}</td>
             </tr>
-            <tr v-if="expanded === endpoint.name" class="endpoint-detail-row">
+            <tr v-if="expanded === endpoint.id" class="endpoint-detail-row">
               <td colspan="10">
                 <div class="endpoint-detail">
                   <div>
-                    <strong>{{ endpoint.name }}</strong>
-                    <span>Status codes: {{ Object.entries(endpoint.statusCodes).map(([code, count]) => `${code}: ${count}`).join(', ') || 'N/A' }}</span>
+                    <strong>{{ endpoint.method }} {{ endpoint.name }}</strong>
+                    <span>
+                      Status codes: {{ Object.entries(endpoint.statusCodes).map(([code, count]) => `${code}: ${count}`).join(', ') || 'N/A' }}
+                      · Success {{ formatNumber(endpoint.successfulRequests) }}
+                      · Failed {{ formatNumber(endpoint.failedRequests) }}
+                    </span>
                   </div>
-                  <VChart class="detail-chart" :option="endpointOption(endpoint)" autoresize />
+                  <div class="endpoint-detail-charts">
+                    <div class="endpoint-chart-block">
+                      <h3>Duration</h3>
+                      <VChart class="detail-chart" :option="durationOption(endpoint)" autoresize />
+                    </div>
+                    <div class="endpoint-chart-block">
+                      <h3>Status Responses</h3>
+                      <VChart class="detail-chart" :option="statusOption(endpoint)" autoresize />
+                    </div>
+                    <div class="endpoint-chart-block">
+                      <h3>Success And Failed</h3>
+                      <VChart class="detail-chart" :option="outcomeOption(endpoint)" autoresize />
+                    </div>
+                  </div>
                 </div>
               </td>
             </tr>

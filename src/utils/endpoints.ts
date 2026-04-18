@@ -20,3 +20,12 @@ export function normalizeEndpointName(value: string): string {
 
   return trimmed.split(/[?#]/, 1)[0] || trimmed
 }
+
+export function normalizeHttpMethod(value: string | undefined): string {
+  const method = value?.trim().toUpperCase()
+  return method || 'N/A'
+}
+
+export function endpointGroupId(endpoint: string, method: string | undefined): string {
+  return `${normalizeHttpMethod(method)}\u001f${normalizeEndpointName(endpoint)}`
+}

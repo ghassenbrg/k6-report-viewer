@@ -13,7 +13,7 @@ import type {
   WorkerMessage,
   WorkerResponse
 } from '../types'
-import { normalizeEndpointName } from '../utils/endpoints'
+import { endpointGroupId, normalizeEndpointName, normalizeHttpMethod } from '../utils/endpoints'
 import { compare, emptyStats, summarize } from '../utils/stats'
 
 type PointTags = Record<string, string>
@@ -40,7 +40,9 @@ interface BucketAccumulator {
 }
 
 interface EndpointAccumulator {
+  id: string
   name: string
+  method: string
   durationValues: number[]
   ttfbSum: number
   ttfbCount: number
@@ -275,11 +277,13 @@ function registerPoint(
   const rawEndpointName = tags.name || tags.url
   if (rawEndpointName) {
     const endpointName = normalizeEndpointName(rawEndpointName)
-    endpointNames.add(endpointName)
-    const endpoint = ensureEndpoint(endpoints, endpointName)
+    const method = normalizeHttpMethod(tags.method)
+    const endpointId = endpointGroupId(rawEndpointName, method)
+    endpointNames.add(`${method} ${endpointName}`)
+    const endpoint = ensureEndpoint(endpoints, endpointId, endpointName, method)
     if (tags.scenario) endpoint.scenarios.add(tags.scenario)
     if (tags.group) endpoint.groups.add(tags.group)
-    if (tags.method) incrementMap(endpoint.methodCounts, tags.method, 1)
+    incrementMap(endpoint.methodCounts, method, 1)
 
     if (metric === 'http_reqs') {
       const increment = value || 1
@@ -368,11 +372,13 @@ function addBucketValue(
   if (metricType === 'trend' || metric === 'vus') bucket.values.push(value)
 }
 
-function ensureEndpoint(endpoints: Map<string, EndpointAccumulator>, name: string): EndpointAccumulator {
-  const existing = endpoints.get(name)
+function ensureEndpoint(endpoints: Map<string, EndpointAccumulator>, id: string, name: string, method: string): EndpointAccumulator {
+  const existing = endpoints.get(id)
   if (existing) return existing
   const endpoint: EndpointAccumulator = {
+    id,
     name,
+    method,
     durationValues: [],
     ttfbSum: 0,
     ttfbCount: 0,
@@ -385,7 +391,7 @@ function ensureEndpoint(endpoints: Map<string, EndpointAccumulator>, name: strin
     groups: new Set(),
     buckets: new Map()
   }
-  endpoints.set(name, endpoint)
+  endpoints.set(id, endpoint)
   return endpoint
 }
 
@@ -607,12 +613,18 @@ function buildDurationBreakdown(bucketMaps: Map<string, Map<number, BucketAccumu
 
 function finalizeEndpoint(endpoint: EndpointAccumulator, bucketSizeMs: number): EndpointStats {
   const methods = [...endpoint.methodCounts.entries()].sort((a, b) => b[1] - a[1])
+  const requestCount = endpoint.requestCount || endpoint.durationValues.length
+  const failedRequests = endpoint.failedTotal ? endpoint.failed : 0
+  const successfulRequests = Math.max(0, requestCount - failedRequests)
   return {
+    id: endpoint.id,
     name: endpoint.name,
-    method: methods[0]?.[0] ?? 'N/A',
-    requestCount: endpoint.requestCount || endpoint.durationValues.length,
+    method: methods[0]?.[0] ?? endpoint.method,
+    requestCount,
     duration: summarize(endpoint.durationValues),
     errorRate: endpoint.failedTotal ? endpoint.failed / endpoint.failedTotal : 0,
+    failedRequests,
+    successfulRequests,
     avgTTFB: endpoint.ttfbCount ? endpoint.ttfbSum / endpoint.ttfbCount : 0,
     statusCodes: Object.fromEntries([...endpoint.statusCodes.entries()].sort(([a], [b]) => a.localeCompare(b))),
     scenarios: [...endpoint.scenarios].sort(),

@@ -13,6 +13,7 @@ All report processing happens in the browser. The JSON result file is not upload
 - Charts: response time, RPS, active VUs, error rate, throughput, request phase breakdown, response histogram, status distribution, iteration duration.
 - Endpoint table with normalized URL grouping, sorting, search, tag filters, and expandable endpoint charts.
 - Threshold pass/fail evaluation from K6 metric metadata.
+- Replay mode that animates time-series charts from the uploaded report timeline.
 - Export processed JSON, dashboard PNG, and dashboard PDF.
 - Dark theme by default with a light theme toggle.
 
@@ -162,10 +163,12 @@ The generated `results.json` file will be written into the current directory on 
    - Endpoint Performance for normalized endpoint rows.
    - Thresholds for pass/fail SLA checks.
    - Raw Data Sample for the first retained parsed rows.
+6. To load another report while staying on the dashboard, click `Open JSON` in the header.
+7. To replay the test timeline from the loaded JSON file, click `Replay` in the header.
 
 ## Endpoint Grouping
 
-The endpoint table groups duplicate URLs by normalized endpoint path. Query strings and URL fragments are removed before aggregation.
+The endpoint table groups duplicate URLs by HTTP method and normalized endpoint path. Query strings and URL fragments are removed before aggregation.
 
 For example, these rows are grouped together:
 
@@ -174,13 +177,13 @@ https://example.com/login?k6_trace_id=abc
 https://example.com/login?k6_trace_id=xyz
 ```
 
-They appear as:
+They appear as one row when the HTTP method also matches:
 
 ```text
-https://example.com/login
+GET https://example.com/login
 ```
 
-This prevents trace IDs, cache busters, and other query parameters from creating duplicate endpoint rows.
+This prevents trace IDs, cache busters, and other query parameters from creating duplicate endpoint rows while keeping `GET`, `POST`, and other methods distinct.
 
 ## Supported Input Format
 
@@ -257,4 +260,3 @@ nginx.conf             Nginx static server config
 ## Privacy
 
 Report parsing and dashboard rendering happen locally in the browser. The Docker container and dev server only serve static application files. Selected K6 JSON files are read through the browser File API and are not sent over the network by the application.
-

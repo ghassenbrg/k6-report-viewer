@@ -113,11 +113,14 @@ export interface HistogramBin {
 }
 
 export interface EndpointStats {
+  id: string
   name: string
   method: string
   requestCount: number
   duration: StatSummary
   errorRate: number
+  failedRequests: number
+  successfulRequests: number
   avgTTFB: number
   statusCodes: Record<string, number>
   scenarios: string[]

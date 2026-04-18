@@ -8,5 +8,3 @@ playwright-report
 test-results
 *.log
 local-docs/*.json
-e-navi-k6_result_*.json
-

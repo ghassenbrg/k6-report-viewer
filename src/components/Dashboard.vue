@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ChartPanel from './ChartPanel.vue'
 import EndpointTable from './EndpointTable.vue'
 import KpiCard from './KpiCard.vue'
@@ -15,11 +15,19 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   reset: []
+  fileSelected: [file: File]
   toggleTheme: []
 }>()
 
 const dashboardRef = ref<HTMLElement | null>(null)
+const fileInputRef = ref<HTMLInputElement | null>(null)
 const exporting = ref(false)
+const replaying = ref(false)
+const replayProgress = ref(1)
+let replayFrame: number | null = null
+let replayStartedAt = 0
+
+const REPLAY_WALL_CLOCK_MS = 20_000
 
 const passedThresholds = computed(() => props.report.thresholds.filter((threshold) => threshold.passed).length)
 const slaScore = computed(() => (props.report.thresholds.length ? passedThresholds.value / props.report.thresholds.length : 1))
@@ -32,6 +40,27 @@ const phaseRows = computed<Array<[string, PhaseSummary]>>(() => [
   ['Waiting', props.report.kpis.phases.waiting],
   ['Receiving', props.report.kpis.phases.receiving]
 ])
+
+const replayStartTime = computed(() => props.report.summary.startTime ?? firstTimestamp())
+const replayEndTime = computed(() => props.report.summary.endTime ?? lastTimestamp())
+const replayReady = computed(() => {
+  const start = replayStartTime.value
+  const end = replayEndTime.value
+  return start !== null && end !== null && end > start
+})
+const replayCurrentTime = computed(() => {
+  const start = replayStartTime.value
+  const end = replayEndTime.value
+  if (start === null || end === null) return null
+  return start + (end - start) * replayProgress.value
+})
+const replayedResponseTime = computed(() => replayFilter(props.report.timeseries.responseTime))
+const replayedRps = computed(() => replayFilter(props.report.timeseries.rps))
+const replayedVus = computed(() => replayFilter(props.report.timeseries.vus))
+const replayedErrorRate = computed(() => replayFilter(props.report.timeseries.errorRate))
+const replayedThroughput = computed(() => replayFilter(props.report.timeseries.throughput))
+const replayedIterationDuration = computed(() => replayFilter(props.report.timeseries.iterationDuration))
+const replayedDurationBreakdown = computed(() => replayFilter(props.report.timeseries.durationBreakdown))
 
 function health(value: number, warn: number, bad: number, lowerIsBetter = true): 'good' | 'warn' | 'bad' {
   if (lowerIsBetter) {
@@ -165,7 +194,7 @@ const gridColor = computed(() => (props.theme === 'dark' ? 'rgba(199, 199, 199, 
 const responseTimeOption = computed(() =>
   timeSeriesOption(
     'Response Time',
-    props.report.timeseries.responseTime,
+    replayedResponseTime.value,
     [
       { name: 'avg', key: 'avg', color: '#2dd4bf' },
       { name: 'p95', key: 'p95', color: '#f59e0b' },
@@ -175,12 +204,12 @@ const responseTimeOption = computed(() =>
     props.report.thresholds
   )
 )
-const rpsOption = computed(() => timeSeriesOption('RPS', props.report.timeseries.rps, [{ name: 'req/s', key: 'avg', color: '#60a5fa', type: 'bar' }], 'req/s'))
-const vusOption = computed(() => timeSeriesOption('VUs', props.report.timeseries.vus, [{ name: 'active VUs', key: 'avg', color: '#34d399', type: 'lineArea' }], 'VU'))
-const errorOption = computed(() => timeSeriesOption('Error Rate', props.report.timeseries.errorRate, [{ name: 'failed', key: 'rate', color: '#f87171', type: 'lineArea' }], 'ratio'))
-const throughputOption = computed(() => timeSeriesOption('Throughput', props.report.timeseries.throughput, [{ name: 'bytes/s', key: 'avg', color: '#a78bfa', type: 'bar' }], 'B/s'))
-const iterationOption = computed(() => timeSeriesOption('Iteration Duration', props.report.timeseries.iterationDuration, [{ name: 'avg', key: 'avg', color: '#f59e0b' }], 'ms'))
-const durationBreakdownOption = computed(() => breakdownOption(props.report.timeseries.durationBreakdown))
+const rpsOption = computed(() => timeSeriesOption('RPS', replayedRps.value, [{ name: 'req/s', key: 'avg', color: '#60a5fa', type: 'bar' }], 'req/s'))
+const vusOption = computed(() => timeSeriesOption('VUs', replayedVus.value, [{ name: 'active VUs', key: 'avg', color: '#34d399', type: 'lineArea' }], 'VU'))
+const errorOption = computed(() => timeSeriesOption('Error Rate', replayedErrorRate.value, [{ name: 'failed', key: 'rate', color: '#f87171', type: 'lineArea' }], 'ratio'))
+const throughputOption = computed(() => timeSeriesOption('Throughput', replayedThroughput.value, [{ name: 'bytes/s', key: 'avg', color: '#a78bfa', type: 'bar' }], 'B/s'))
+const iterationOption = computed(() => timeSeriesOption('Iteration Duration', replayedIterationDuration.value, [{ name: 'avg', key: 'avg', color: '#f59e0b' }], 'ms'))
+const durationBreakdownOption = computed(() => breakdownOption(replayedDurationBreakdown.value))
 const histogramChartOption = computed(() => histogramOption(props.report.histogram))
 const statusChartOption = computed(() => statusOption(props.report.statusCodes))
 
@@ -232,6 +261,85 @@ function downloadBlob(blob: Blob, fileName: string): void {
   anchor.click()
   URL.revokeObjectURL(url)
 }
+
+function browseForFile(): void {
+  fileInputRef.value?.click()
+}
+
+function onFileInput(event: Event): void {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (file) emit('fileSelected', file)
+  target.value = ''
+}
+
+function firstTimestamp(): number | null {
+  const candidates = [
+    props.report.timeseries.responseTime[0]?.timestamp,
+    props.report.timeseries.rps[0]?.timestamp,
+    props.report.timeseries.vus[0]?.timestamp,
+    props.report.timeseries.errorRate[0]?.timestamp
+  ].filter((value): value is number => Number.isFinite(value))
+  return candidates.length ? Math.min(...candidates) : null
+}
+
+function lastTimestamp(): number | null {
+  const series = [
+    props.report.timeseries.responseTime,
+    props.report.timeseries.rps,
+    props.report.timeseries.vus,
+    props.report.timeseries.errorRate,
+    props.report.timeseries.throughput,
+    props.report.timeseries.iterationDuration
+  ]
+  const candidates = series
+    .map((points) => points.at(-1)?.timestamp)
+    .filter((value): value is number => Number.isFinite(value))
+  return candidates.length ? Math.max(...candidates) : null
+}
+
+function replayFilter<T extends { timestamp: number }>(points: T[]): T[] {
+  if (!replaying.value) return points
+  const cutoff = replayCurrentTime.value
+  if (cutoff === null) return points
+  return points.filter((point) => point.timestamp <= cutoff)
+}
+
+function startReplay(): void {
+  if (!replayReady.value) return
+  stopReplay(false)
+  replaying.value = true
+  replayProgress.value = 0
+  replayStartedAt = performance.now()
+  replayFrame = requestAnimationFrame(tickReplay)
+}
+
+function stopReplay(showFullData = true): void {
+  if (replayFrame !== null) {
+    cancelAnimationFrame(replayFrame)
+    replayFrame = null
+  }
+  replaying.value = false
+  if (showFullData) replayProgress.value = 1
+}
+
+function tickReplay(now: number): void {
+  const elapsed = now - replayStartedAt
+  replayProgress.value = Math.min(1, elapsed / REPLAY_WALL_CLOCK_MS)
+  if (replayProgress.value < 1 && replaying.value) {
+    replayFrame = requestAnimationFrame(tickReplay)
+    return
+  }
+  stopReplay(true)
+}
+
+watch(() => props.report.generatedAt, () => {
+  stopReplay(true)
+})
+
+onBeforeUnmount(() => {
+  stopReplay(false)
+})
 </script>
 
 <template>
@@ -254,6 +362,10 @@ function downloadBlob(blob: Blob, fileName: string): void {
       </nav>
       <div class="topbar-actions">
         <button type="button" class="secondary" @click="emit('toggleTheme')">{{ theme === 'dark' ? 'Light' : 'Dark' }}</button>
+        <button type="button" class="secondary" @click="browseForFile">Open JSON</button>
+        <input ref="fileInputRef" class="sr-only" type="file" accept=".json,application/json" @change="onFileInput" />
+        <button v-if="!replaying" type="button" class="secondary" :disabled="!replayReady" @click="startReplay">Replay</button>
+        <button v-else type="button" class="secondary" @click="stopReplay(true)">Stop Replay</button>
         <div class="export-menu">
           <button type="button" class="primary" :disabled="exporting">Export</button>
           <div class="export-list">
@@ -267,6 +379,17 @@ function downloadBlob(blob: Blob, fileName: string): void {
     </header>
 
     <main ref="dashboardRef" class="dashboard">
+      <section v-if="replaying" class="replay-panel" aria-live="polite">
+        <div>
+          <strong>Replaying report</strong>
+          <span>{{ replayCurrentTime === null ? 'Preparing timeline' : formatDateTime(replayCurrentTime) }}</span>
+        </div>
+        <div class="replay-track" aria-label="Replay progress">
+          <div class="replay-fill" :style="{ width: `${replayProgress * 100}%` }"></div>
+        </div>
+        <span>{{ formatPercent(replayProgress, 0) }}</span>
+      </section>
+
       <section id="overview" class="overview-grid">
         <KpiCard label="Execution Date" :value="formatDateTime(report.summary.startTime)" :detail="formatDuration(report.summary.durationMs)" state="neutral" />
         <KpiCard label="Total Requests" :value="formatNumber(report.summary.totalRequests)" :detail="formatRate(report.kpis.requestsPerSecond)" state="good" />
