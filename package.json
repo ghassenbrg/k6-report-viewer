@@ -6,6 +6,10 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1",
+    "xk6-dashboard:install": "scripts/install-xk6-dashboard.sh",
+    "k6:dashboard": "scripts/run-k6-dashboard.sh",
+    "k6:dashboard:report": "scripts/report-k6-dashboard.sh",
+    "k6:dashboard:replay": "scripts/replay-k6-dashboard.sh",
     "test": "vitest run"
   },
   "keywords": [],

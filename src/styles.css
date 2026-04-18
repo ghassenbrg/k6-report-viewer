@@ -214,10 +214,16 @@ code {
 }
 
 .secondary {
+  display: inline-flex;
+  align-items: center;
   padding: 0 14px;
   color: var(--text);
   background: var(--bg-soft);
   border: 1px solid var(--border);
+}
+
+.button-link {
+  justify-content: center;
 }
 
 .text-button {

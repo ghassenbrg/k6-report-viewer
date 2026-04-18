@@ -23,6 +23,12 @@ pnpm-debug.log*
 
 local-docs/
 
+# Local generated K6 reports
+*.jsonl
+results*.json
+k6-results*.json
+k6-results/
+
 # TypeScript and Vite cache files
 *.tsbuildinfo
 node_modules/.tmp/
@@ -35,4 +41,3 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
-

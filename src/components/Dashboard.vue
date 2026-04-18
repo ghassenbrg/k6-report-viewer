@@ -366,6 +366,7 @@ onBeforeUnmount(() => {
         <input ref="fileInputRef" class="sr-only" type="file" accept=".json,application/json" @change="onFileInput" />
         <button v-if="!replaying" type="button" class="secondary" :disabled="!replayReady" @click="startReplay">Replay</button>
         <button v-else type="button" class="secondary" @click="stopReplay(true)">Stop Replay</button>
+        <a class="secondary button-link" href="http://127.0.0.1:5665/" target="_blank" rel="noreferrer">XK6 Dashboard</a>
         <div class="export-menu">
           <button type="button" class="primary" :disabled="exporting">Export</button>
           <div class="export-list">

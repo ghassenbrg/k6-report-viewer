@@ -1,0 +1,14 @@
+FROM golang:1.25-alpine AS build
+
+RUN apk add --no-cache git ca-certificates
+RUN go install go.k6.io/xk6/cmd/xk6@latest
+RUN /go/bin/xk6 build \
+  --with github.com/grafana/xk6-dashboard@v0.8.1 \
+  --output /usr/local/bin/k6-dashboard
+
+FROM alpine:3.22
+
+RUN apk add --no-cache ca-certificates
+COPY --from=build /usr/local/bin/k6-dashboard /usr/local/bin/k6-dashboard
+
+ENTRYPOINT ["/usr/local/bin/k6-dashboard"]

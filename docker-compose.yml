@@ -9,3 +9,25 @@ services:
       - "8080:80"
     restart: unless-stopped
 
+  k6-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.xk6-dashboard
+    image: k6-dashboard-xk6:local
+    profiles:
+      - k6
+    working_dir: /scripts
+    environment:
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ./:/scripts
+      - ./k6-results:/results
+    ports:
+      - "5665:5665"
+    command:
+      - run
+      - --out
+      - json=/results/k6-results.json
+      - --out
+      - dashboard=host=0.0.0.0&port=5665&export=/results/k6-dashboard-report.html&record=/results/k6-dashboard-events.ndjson
+      - ${K6_SCRIPT:-script.js}
